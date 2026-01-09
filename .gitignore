@@ -1,31 +1,23 @@
 # Environment variables
 .env
-backend/.env
 
 # Python
 __pycache__/
 *.py[cod]
 *$py.class
-*.so
-.Python
+.venv/
+.pytest_cache/
+.ruff_cache/
 
-# Virtual environments
-venv/
-env/
-ENV/
-
-# ChromaDB
+# Databases and storage
+chroma_db/
 backend/chroma_db/
 
-# Uploads
-uploads/
+# Logs
+*.log
+backend/*.log
 
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# OS
+# Project specific
+debug_screenshots/
+node_modules/
 .DS_Store
-Thumbs.db

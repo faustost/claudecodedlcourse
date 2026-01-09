@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG Chatbot Architecture</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f8f9fa;
+            margin: 0;
+            overflow: hidden;
+        }
+        #graph {
+            width: 100vw;
+            height: 100vh;
+        }
+        .tooltip {
+            position: absolute;
+            background: white;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            pointer-events: none;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            font-size: 14px;
+            max-width: 300px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .legend {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            margin-right: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="legend" id="legend"></div>
+    <div id="graph"></div>
+    <div class="tooltip" id="tooltip"></div>
+
+    <script>
+        // Data Structure representing the App Architecture
+        const data = {
+            nodes: [
+                { id: "frontend", label: "Frontend (Browser)", type: "frontend", desc: "Interactive UI (index.html, script.js). Sends requests to API." },
+                { id: "app_py", label: "API Gateway (app.py)", type: "backend", desc: "FastAPI entry point. Handles HTTP requests/responses." },
+                { id: "rag_system", label: "Orchestrator (rag_system.py)", type: "backend", desc: "Coordinates the RAG process, managing tools and AI interaction." },
+                { id: "session_manager", label: "Session Manager", type: "db", desc: "Manages conversation history and state." },
+                { id: "ai_generator", label: "AI Generator", type: "backend", desc: "Handles prompts and communicates with Anthropic API." },
+                { id: "anthropic", label: "Anthropic Claude API", type: "external", desc: "External LLM service for generating answers." },
+                { id: "tool_manager", label: "Tool Manager", type: "backend", desc: "Registers and executes tools (like search)." },
+                { id: "search_tool", label: "Search Tool", type: "backend", desc: "Specific implementation for course searching." },
+                { id: "vector_store", label: "Vector Store (ChromaDB)", type: "db", desc: "Stores document embeddings for semantic search." },
+                { id: "doc_processor", label: "Doc Processor", type: "utility", desc: "Parses PDFs and chunks text." },
+                { id: "files", label: "Course Documents", type: "external", desc: "Raw PDF/Docx files on disk." }
+            ],
+            links: [
+                { source: "frontend", target: "app_py", label: "POST /query" },
+                { source: "app_py", target: "rag_system", label: "query()" },
+                { source: "rag_system", target: "session_manager", label: "get/save history" },
+                { source: "rag_system", target: "ai_generator", label: "generate_response()" },
+                { source: "ai_generator", target: "anthropic", label: "API Call" },
+                { source: "ai_generator", target: "tool_manager", label: "exec tool (if needed)" },
+                { source: "tool_manager", target: "search_tool", label: "invokes" },
+                { source: "search_tool", target: "vector_store", label: "query vectors" },
+                { source: "app_py", target: "doc_processor", label: "startup loading" },
+                { source: "doc_processor", target: "files", label: "reads" },
+                { source: "doc_processor", target: "vector_store", label: "writes embeddings" }
+            ]
+        };
+
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+
+        // Color scale
+        const colors = {
+            frontend: "#ff7f0e",
+            backend: "#1f77b4",
+            db: "#2ca02c",
+            external: "#d62728",
+            utility: "#9467bd"
+        };
+
+        // Create SVG
+        const svg = d3.select("#graph")
+            .append("svg")
+            .attr("width", width)
+            .attr("height", height)
+            .call(d3.zoom().on("zoom", (event) => {
+                g.attr("transform", event.transform);
+            }));
+
+        const g = svg.append("g");
+
+        // Define arrow markers
+        svg.append("defs").selectAll("marker")
+            .data(["end"])
+            .enter().append("marker")
+            .attr("id", "arrow")
+            .attr("viewBox", "0 -5 10 10")
+            .attr("refX", 25)
+            .attr("refY", 0)
+            .attr("markerWidth", 6)
+            .attr("markerHeight", 6)
+            .attr("orient", "auto")
+            .append("path")
+            .attr("d", "M0,-5L10,0L0,5")
+            .attr("fill", "#999");
+
+        // Force Simulation
+        const simulation = d3.forceSimulation(data.nodes)
+            .force("link", d3.forceLink(data.links).id(d => d.id).distance(150))
+            .force("charge", d3.forceManyBody().strength(-500))
+            .force("center", d3.forceCenter(width / 2, height / 2))
+            .force("collide", d3.forceCollide().radius(50));
+
+        // Links
+        const link = g.append("g")
+            .selectAll("line")
+            .data(data.links)
+            .enter().append("line")
+            .attr("stroke", "#999")
+            .attr("stroke-opacity", 0.6)
+            .attr("stroke-width", 2)
+            .attr("marker-end", "url(#arrow)");
+
+        // Link Labels
+        const linkLabel = g.append("g")
+            .selectAll("text")
+            .data(data.links)
+            .enter().append("text")
+            .attr("class", "link-label")
+            .attr("font-size", "10px")
+            .attr("fill", "#555")
+            .attr("text-anchor", "middle")
+            .text(d => d.label);
+
+        // Nodes
+        const node = g.append("g")
+            .selectAll("circle")
+            .data(data.nodes)
+            .enter().append("circle")
+            .attr("r", 20)
+            .attr("fill", d => colors[d.type])
+            .call(d3.drag()
+                .on("start", dragstarted)
+                .on("drag", dragged)
+                .on("end", dragended));
+
+        // Node Labels
+        const label = g.append("g")
+            .selectAll("text")
+            .data(data.nodes)
+            .enter().append("text")
+            .attr("dy", 35)
+            .attr("text-anchor", "middle")
+            .text(d => d.label)
+            .attr("font-size", "12px")
+            .attr("font-weight", "bold")
+            .attr("fill", "#333");
+
+        // Tooltip interactions
+        const tooltip = d3.select("#tooltip");
+
+        node.on("mouseover", (event, d) => {
+            tooltip.transition().duration(200).style("opacity", .9);
+            tooltip.html(`<strong>${d.label}</strong><br/>${d.desc}`)
+                .style("left", (event.pageX + 10) + "px")
+                .style("top", (event.pageY - 28) + "px");
+        })
+        .on("mouseout", (d) => {
+            tooltip.transition().duration(500).style("opacity", 0);
+        });
+
+        // Simulation Tick
+        simulation.on("tick", () => {
+            link
+                .attr("x1", d => d.source.x)
+                .attr("y1", d => d.source.y)
+                .attr("x2", d => d.target.x)
+                .attr("y2", d => d.target.y);
+
+            linkLabel
+                .attr("x", d => (d.source.x + d.target.x) / 2)
+                .attr("y", d => (d.source.y + d.target.y) / 2 - 5);
+
+            node
+                .attr("cx", d => d.x)
+                .attr("cy", d => d.y);
+
+            label
+                .attr("x", d => d.x)
+                .attr("y", d => d.y);
+        });
+
+        // Drag functions
+        function dragstarted(event, d) {
+            if (!event.active) simulation.alphaTarget(0.3).restart();
+            d.fx = d.x;
+            d.fy = d.y;
+        }
+
+        function dragged(event, d) {
+            d.fx = event.x;
+            d.fy = event.y;
+        }
+
+        function dragended(event, d) {
+            if (!event.active) simulation.alphaTarget(0);
+            d.fx = null;
+            d.fy = null;
+        }
+
+        // Legend Construction
+        const legend = document.getElementById('legend');
+        Object.entries(colors).forEach(([type, color]) => {
+            const item = document.createElement('div');
+            item.className = 'legend-item';
+            item.innerHTML = `<div class="legend-color" style="background:${color}"></div><span>${type.charAt(0).toUpperCase() + type.slice(1)}</span>`;
+            legend.appendChild(item);
+        });
+
+    </script>
+</body>
+</html>

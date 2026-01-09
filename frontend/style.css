@@ -447,7 +447,8 @@ header h1 {
 
 /* Sidebar Headers */
 .stats-header,
-.suggested-header {
+.suggested-header,
+.action-header {
     font-size: 0.875rem;
     font-weight: 600;
     color: var(--text-secondary);
@@ -460,15 +461,20 @@ header h1 {
     transition: color 0.2s ease;
     text-transform: uppercase;
     letter-spacing: 0.5px;
+    width: 100%;
+    text-align: left;
+    display: block;
 }
 
 .stats-header:focus,
-.suggested-header:focus {
+.suggested-header:focus,
+.action-header:focus {
     color: var(--primary-color);
 }
 
 .stats-header:hover,
-.suggested-header:hover {
+.suggested-header:hover,
+.action-header:hover {
     color: var(--primary-color);
 }
 
@@ -478,12 +484,20 @@ header h1 {
 }
 
 .stats-header::before,
-.suggested-header::before {
+.suggested-header::before,
+.action-header::before {
     content: '▶';
     display: inline-block;
     margin-right: 0.5rem;
     transition: transform 0.2s ease;
     font-size: 0.75rem;
+}
+
+.action-header::before {
+    content: '+';
+    font-size: 1rem;
+    line-height: 0.75rem;
+    vertical-align: middle;
 }
 
 details[open] .stats-header::before,
@@ -715,4 +729,24 @@ details[open] .suggested-header::before {
     .sidebar {
         width: 280px;
     }
+}
+
+/* Source Link Styles */
+.source-link {
+    color: #60a5fa; /* Lighter blue/cyan for better contrast on dark bg */
+    text-decoration: none;
+    border-bottom: 1px dotted rgba(96, 165, 250, 0.5);
+    transition: all 0.2s ease;
+    font-weight: 500;
+}
+
+.source-link:hover {
+    color: #93c5fd; /* Even lighter on hover */
+    border-bottom-style: solid;
+    border-bottom-color: #93c5fd;
+    text-shadow: 0 0 8px rgba(96, 165, 250, 0.4);
+}
+
+.source-text {
+    color: var(--text-secondary);
 }

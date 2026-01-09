@@ -101,10 +101,22 @@ class CourseSearchTool(Tool):
             header += "]"
             
             # Track source for the UI
-            source = course_title
+            source_text = course_title
+            url = None
+            
             if lesson_num is not None:
-                source += f" - Lesson {lesson_num}"
-            sources.append(source)
+                source_text += f" - Lesson {lesson_num}"
+                # Try to get specific lesson link
+                url = self.store.get_lesson_link(course_title, lesson_num)
+            
+            # Fallback to course link if no lesson link found
+            if not url:
+                url = self.store.get_course_link(course_title)
+            
+            sources.append({
+                "title": source_text,
+                "url": url
+            })
             
             formatted.append(f"{header}\n{doc}")
         

@@ -43,7 +43,7 @@ class QueryRequest(BaseModel):
 class QueryResponse(BaseModel):
     """Response model for course queries"""
     answer: str
-    sources: List[str]
+    sources: List[dict]
     session_id: str
 
 class CourseStats(BaseModel):
@@ -115,5 +115,9 @@ class DevStaticFiles(StaticFiles):
         return response
     
     
+# Get base directory for absolute paths
+BASE_DIR = Path(__file__).resolve().parent.parent
+
 # Serve static files for the frontend
-app.mount("/", StaticFiles(directory="../frontend", html=True), name="static")
+frontend_path = BASE_DIR / "frontend"
+app.mount("/", StaticFiles(directory=str(frontend_path), html=True), name="static")
